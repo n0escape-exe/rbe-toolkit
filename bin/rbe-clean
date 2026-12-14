@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Kill leftover reproxy/rewrapper and remove stale sockets and locks.
+set -eo pipefail
+
+uid="$(id -u)"
+if pgrep -u "$uid" -f "reproxy|rewrapper" >/dev/null 2>&1; then
+    echo "rbe-clean: stopping reproxy/rewrapper"
+    pkill -u "$uid" -f reproxy 2>/dev/null || true
+    pkill -u "$uid" -f rewrapper 2>/dev/null || true
+    sleep 1
+    pkill -9 -u "$uid" -f reproxy 2>/dev/null || true
+fi
+
+n=0
+for s in /tmp/reproxy_*.sock /tmp/reproxy_*.sock.pid /tmp/*.rbe.sock "$HOME"/.cache/reproxy/*.sock; do
+    if [[ -e "$s" || -L "$s" ]]; then
+        rm -f "$s" 2>/dev/null || true
+        n=$((n + 1))
+    fi
+done
+
+# When run from the top of a tree.
+rm -f out/soong/rbe/*.sock out/soong/rbe/*.sock.pid out/soong/rbe/*.log out/.lock* 2>/dev/null || true
+
+echo "rbe-clean: removed $n socket(s)"
